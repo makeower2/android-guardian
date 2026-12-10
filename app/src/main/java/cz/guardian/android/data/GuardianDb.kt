@@ -123,5 +123,8 @@ class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guar
         fun get(ctx: Context): GuardianDb = instance ?: synchronized(this) {
             instance ?: GuardianDb(ctx.applicationContext).also { instance = it }
         }
+
+        /** Jen pro testy: uzavře a zapomene instanci mezi testy. */
+        fun resetForTests() = synchronized(this) { instance?.close(); instance = null }
     }
 }

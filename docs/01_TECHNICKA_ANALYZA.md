@@ -104,6 +104,7 @@ Scanner (koordinátor, Mutex)        ← jedna kontrola najednou, Dispatchers.IO
    ├─ ScoreCalc       – skóre + pokrytí (čistý Kotlin, testovaný)
    └─ GuardianDb      – SQLite: události, kontroly, snímek aplikací, ruční označení
 WorkManager ScanWorker → Scanner → Notifier (jen nové změny nad prahem režimu)
+   (WorkManager se inicializuje na vyžádání přes Configuration.Provider, ne přes App Startup)
 ```
 
 Principy:
@@ -161,7 +162,7 @@ První sestavení na slabém PC trvá 5–15 minut, další 1–3 minuty [Odhad]
 | WorkManager zabit nadstavbou | Plánované kontroly neproběhnou | Návod pro výrobce, poslední kontrola viditelná na dashboardu |
 | Falešně pozitivní nálezy (hodinky, správci hesel s usnadněním) | Zbytečný strach | Severity střední, ne vysoká; „vysoká“ jen u kombinací (skrytá ikona, mimo obchod) |
 | Cesty v menu Google, WhatsApp a Telegram se mění | Návod zastará | Návody jsou v jednom souboru (`Guides.kt`) a dají se snadno aktualizovat |
-| Neověřené sestavení (viz testy) | Chyby kompilace | Viz `04_TESTY.md`: první krok je `./gradlew assembleDebug` |
+| Netestováno na skutečném telefonu | Rozdíly mezi nadstavbami výrobců | Viz `04_TESTY.md`: Robolectric ověřil Android 8, 10 a 13; další krok je fyzické zařízení |
 
 ## 9. Knihovny a licence
 | Knihovna | Verze | Licence | Síť |
@@ -173,6 +174,8 @@ První sestavení na slabém PC trvá 5–15 minut, další 1–3 minuty [Odhad]
 | Jetpack Compose (BOM) + Material 3 + Material Icons Core | 2024.12.01 | Apache 2.0 | ne |
 | AndroidX WorkManager | 2.10.0 | Apache 2.0 | ne (`ACCESS_NETWORK_STATE` jen pro omezení úloh) |
 | JUnit (jen testy) | 4.13.2 | EPL 1.0 | ne |
+| Robolectric (jen testy) | 4.14.1 | MIT | stahuje jádra Androidu z Maven Central při prvním testu |
+| AndroidX Test Core, Compose UI Test (jen testy) | 1.6.1 / BOM | Apache 2.0 | ne |
 
 Nepoužívá se žádné reklamní ani analytické SDK, Firebase ani Google Play Services. Všechny knihovny jsou zdarma.
 

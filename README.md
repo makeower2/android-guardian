@@ -2,7 +2,7 @@
 
 Česká aplikace pro Android 8.0+. Pomáhá zjistit, zda k telefonu, poloze, účtům nebo zprávám uživatele nemá přístup jiná osoba. Funguje plně lokálně, bez internetu, bez reklam a bez analytiky. Je zdarma.
 
-**Stav: verze 0.1.0 – první funkční verze zdrojového kódu (etapy 1–4 a základ etapy 5). APK zatím nebylo sestaveno, viz [docs/04_TESTY.md](docs/04_TESTY.md).**
+**Stav: verze 0.1.0 – první funkční verze (etapy 1–4 a základ etapy 5). APK se sestavuje, 23 testů prochází (včetně simulace Androidu 8, 10 a 13). Na skutečném telefonu zatím netestováno – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
 
 ## Co umí
 - Detekci zařízení (výrobce, model, Android, záplata, nadstavba) a přehled dostupných kontrol.
