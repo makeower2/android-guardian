@@ -37,5 +37,18 @@ Kódy pro přesměrování (*#21#, *#61#, *#62#, *#67#) Guardian jen předvypln�
 ## Automatický dohled
 Výchozí je **Zvýšený dohled** (přibližně každých 6 h). Android interval nezaručuje. U Xiaomi, Huawei, Honor, Oppo, realme, vivo a Samsung povol Guardianu běh na pozadí (odkaz je na dashboardu).
 
+## Aktivní ochrana (Domů → karta „Aktivní ochrana“)
+Vše je dobrovolné a lze to kdykoli vypnout.
+
+1. **Hlídání nových přihlášení.** Povol „Guardian – hlídání přihlášení“ v přístupu k oznámením. Na Androidu 13+ může být přepínač šedý. Pak otevři Informace o aplikaci → ⋮ → *Povolit omezená nastavení* a zkus to znovu. Guardian spustí poplach, když Google, WhatsApp, Telegram, Signal nebo Facebook/Instagram ohlásí nové přihlášení, nebo když přijde ověřovací kód, o který jsi nežádal(a). Text oznámení se neukládá.
+2. **Okamžitý dohled.** Trvalé oznámení v liště. Nová aplikace nebo zapnutí služby usnadnění, přístupu k oznámením či ladění USB vyvolá kontrolu do několika sekund.
+3. **Firewall.** Po zapnutí se Android zeptá na souhlas s VPN. Podezřelé aplikace a nástroje vzdáleného ovládání (TeamViewer, AnyDesk, AirDroid…) ztratí internet. Nemohou tedy nic odeslat ani umožnit ovládání telefonu. U každé aplikace můžeš internet ručně zakázat nebo povolit.
+   - *Karanténa nových aplikací:* nová aplikace je bez internetu, dokud ji neschválíš.
+   - *Režim uzamčení:* internet mají jen systémové a tebou schválené aplikace.
+   - Firewall nemůže běžet současně s jinou VPN. Doporučujeme zapnout „Trvalá VPN“ pro Guardian.
+4. **Úklid přístupů.** Průvodce nejdřív ověří, že telefon nemá nic, co by mohlo odposlechnout nová hesla. Pak tě provede změnou hesla Google, odhlášením cizích zařízení v Googlu, WhatsAppu, Telegramu, Signalu a Facebooku, kontrolou sdílení polohy a přesměrování hovorů. **Tím se odpojí i ten, kdo je přihlášený už dávno.** Za 30 dní Guardian připomene opakování.
+
+**Pozor:** Pokud máš podezření, že telefon je napadený, měň hesla z jiného, důvěryhodného zařízení.
+
 ## Soukromí
-Žádný internet, žádné reklamy, žádná analytika. Data jsou jen v telefonu a nezálohují se do cloudu. **Nastavení → Smazat všechna data** je odstraní.
+Žádný internet, žádné reklamy, žádná analytika. Hlídání přihlášení čte jen oznámení vyjmenovaných služeb a text neukládá. Data jsou jen v telefonu a nezálohují se do cloudu. **Nastavení → Smazat všechna data** je odstraní.

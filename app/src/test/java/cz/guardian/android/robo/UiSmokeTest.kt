@@ -32,13 +32,18 @@ class UiSmokeTest {
 
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    private fun startApp() {
+        if (rule.onAllNodesWithText("Rozumím, spustit první kontrolu").fetchSemanticsNodes().isNotEmpty())
+            rule.onNodeWithText("Rozumím, spustit první kontrolu").performScrollTo().performClick()
+    }
+
     private fun waitForScan() {
         rule.waitUntil(20_000) { rule.onAllNodesWithText("Z čeho se skóre skládá").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun onboardingAndAllTabs() {
-        rule.onNodeWithText("Rozumím, spustit první kontrolu").performScrollTo().performClick()
+        startApp()
         waitForScan()
         rule.onNodeWithText("Bezpečnostní skóre").assertIsDisplayed()
         rule.onNodeWithText("Z čeho se skóre skládá").performScrollTo().performClick()
@@ -66,5 +71,20 @@ class UiSmokeTest {
         rule.onNodeWithText("Nastavení").performClick()
         rule.onNodeWithText("Přísný dohled").performScrollTo().performClick()
         rule.onNodeWithText("Guardian NEMÁ oprávnění k internetu").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun protectionScreens() {
+        startApp()
+        waitForScan()
+        rule.onNodeWithText("Aktivní ochrana: 0 ze 4").performScrollTo().performClick()
+        rule.onNodeWithText("1. Hlídání nových přihlášení").assertIsDisplayed()
+        rule.onNodeWithText("Otevřít firewall").performScrollTo().performClick()
+        rule.onNodeWithText("Zapnout firewall").assertIsDisplayed()
+        rule.onNodeWithText("Režim uzamčení").performScrollTo().assertIsDisplayed()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Spustit průvodce").performScrollTo().performClick()
+        rule.onNodeWithText("Krok 0: Je telefon čistý?").assertIsDisplayed()
+        rule.onNodeWithText("Změň heslo k účtu Google").performScrollTo().assertIsDisplayed()
     }
 }

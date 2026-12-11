@@ -49,11 +49,27 @@ object Monitoring {
     fun cancel(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(WORK)
 }
 
+/** Připomene opakování úklidu přístupů jednou za ~30 dní (nejvýš jednou týdně). */
+fun cleanupReminder(ctx: Context) {
+    val done = Prefs.cleanupCompletedAt(ctx) ?: return
+    val now = System.currentTimeMillis()
+    val day = 24L * 3600 * 1000
+    if (now - done > cz.guardian.android.scan.Cleanup.REMINDER_DAYS * day && now - Prefs.cleanupReminderAt(ctx) > 7 * day) {
+        Prefs.setCleanupReminderAt(ctx, now)
+        Notifier.urgent(ctx, "Čas zopakovat úklid přístupů",
+            "Od posledního úklidu uplynulo více než ${cz.guardian.android.scan.Cleanup.REMINDER_DAYS} dní. Odhlas ostatní zařízení a zkontroluj účty.",
+            Notifier.TARGET_CLEANUP)
+    }
+}
+
 class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
         val report = Scanner.run(applicationContext, "Plánovaná kontrola (${Prefs.mode(applicationContext).label})")
-        val threshold = Prefs.mode(applicationContext).notifyFrom
-        Notifier.notifyChanges(applicationContext, report.changes.filter { it.severity.ordinal >= threshold.ordinal })
+        val ctx = applicationContext
+        cz.guardian.android.firewall.Firewall.refresh(ctx, report)
+        val threshold = Prefs.mode(ctx).notifyFrom
+        Notifier.notifyChanges(ctx, report.changes.filter { it.severity.ordinal >= threshold.ordinal })
+        cleanupReminder(ctx)
         Result.success()
     } catch (t: Throwable) {
         GuardianDb.get(applicationContext).addEvent(
@@ -67,11 +83,22 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
 object Notifier {
     const val CHANNEL = "guardian_alerts"
+    const val CHANNEL_URGENT = "guardian_urgent"
+    const val CHANNEL_WATCH = "guardian_watch"
+    const val EXTRA_TARGET = "guardian_target"
+    const val TARGET_HOME = "home"
+    const val TARGET_FIREWALL = "firewall"
+    const val TARGET_CLEANUP = "cleanup"
+    const val TARGET_HISTORY = "history"
 
     fun createChannel(ctx: Context) {
-        val ch = NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
-        ch.description = ctx.getString(R.string.notif_channel_desc)
-        ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+            .apply { description = ctx.getString(R.string.notif_channel_desc) })
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_URGENT, "Naléhavá bezpečnostní upozornění", NotificationManager.IMPORTANCE_HIGH)
+            .apply { description = "Nové přihlášení do účtu, vypnutý firewall, nová služba usnadnění" })
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_WATCH, "Okamžitý dohled (trvalé oznámení)", NotificationManager.IMPORTANCE_LOW)
+            .apply { description = "Android vyžaduje viditelné oznámení, dokud dohled běží"; setShowBadge(false) })
     }
 
     fun canNotify(ctx: Context): Boolean {
@@ -81,32 +108,58 @@ object Notifier {
         return NotificationManagerCompat.from(ctx).areNotificationsEnabled()
     }
 
+    fun openIntent(ctx: Context, target: String): PendingIntent = PendingIntent.getActivity(
+        ctx, target.hashCode(),
+        Intent(ctx, MainActivity::class.java).putExtra(EXTRA_TARGET, target)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun publicVersion(ctx: Context, channel: String) =
+        NotificationCompat.Builder(ctx, channel).setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle("Guardian: nové bezpečnostní zjištění").build()
+
     @SuppressLint("MissingPermission") // ověřeno v canNotify()
-    fun notifyChanges(ctx: Context, changes: List<EventRow>) {
+    fun notifyChanges(ctx: Context, changes: List<EventRow>, urgent: Boolean = false) {
         if (changes.isEmpty() || !canNotify(ctx)) return
         val top = changes.sortedByDescending { it.severity.ordinal }
-        val pi = PendingIntent.getActivity(ctx, 0,
-            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val channel = if (urgent && top.first().severity.ordinal >= Severity.HIGH.ordinal) CHANNEL_URGENT else CHANNEL
         val text = top.take(5).joinToString("\n") { "• ${it.type}: ${it.result}" }
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle(if (changes.size == 1) "Guardian: 1 nová změna k prověření" else "Guardian: ${changes.size} nových změn k prověření")
             .setContentText(top.first().result)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(pi)
+            .setContentIntent(openIntent(ctx, TARGET_HISTORY))
             .setAutoCancel(true)
             // Na zamčené obrazovce bez podrobností – ochrana před okolím.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(
-                NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_shield)
-                    .setContentTitle("Guardian: nové bezpečnostní zjištění").build()
-            )
+            .setPublicVersion(publicVersion(ctx, channel))
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(1001, n)
         } catch (_: SecurityException) {
-            // Oprávnění bylo mezitím odebráno – nic neděláme.
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun urgent(ctx: Context, title: String, text: String, target: String) {
+        if (!canNotify(ctx)) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL_URGENT)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(openIntent(ctx, target))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(ctx, CHANNEL_URGENT))
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify((title + target).hashCode(), n)
+        } catch (_: SecurityException) {
         }
     }
 }

@@ -43,6 +43,10 @@ import cz.guardian.android.ui.screens.HistoryScreen
 import cz.guardian.android.ui.screens.HomeScreen
 import cz.guardian.android.ui.screens.OnboardingScreen
 import cz.guardian.android.ui.screens.PeopleScreen
+import cz.guardian.android.ui.screens.ProtectionScreen
+import cz.guardian.android.ui.screens.FirewallScreen
+import cz.guardian.android.ui.screens.CleanupScreen
+import cz.guardian.android.work.Notifier
 import cz.guardian.android.ui.screens.SettingsScreen
 
 enum class Tab(val label: String, val icon: ImageVector) {
@@ -58,6 +62,9 @@ sealed interface Route {
     data class Check(val id: String) : Route
     data class App(val pkg: String) : Route
     data class GuideRoute(val id: String) : Route
+    data object Protection : Route
+    data object Firewall : Route
+    data object Cleanup : Route
 }
 
 /** Jednoduchá navigace bez další knihovny: záložky + zásobník detailů. */
@@ -83,6 +90,17 @@ fun GuardianRoot(vm: GuardianViewModel) {
     val nav = remember { Nav(stack) { t -> stack.clear(); tab = t } }
     BackHandler(enabled = stack.isNotEmpty()) { nav.back() }
     BackHandler(enabled = stack.isEmpty() && tab != Tab.HOME) { tab = Tab.HOME }
+
+    LaunchedEffect(s.pendingTarget) {
+        when (s.pendingTarget) {
+            null -> return@LaunchedEffect
+            Notifier.TARGET_FIREWALL -> { stack.clear(); tab = Tab.HOME; stack.add(Route.Firewall) }
+            Notifier.TARGET_CLEANUP -> { stack.clear(); tab = Tab.HOME; stack.add(Route.Cleanup) }
+            Notifier.TARGET_HISTORY -> { stack.clear(); tab = Tab.HISTORY }
+            else -> { stack.clear(); tab = Tab.HOME }
+        }
+        vm.consumeTarget()
+    }
 
     val opened: (SettingsAction) -> Unit = { a -> if (Actions.isSettings(a)) vm.leftForSettings(a.label) }
     val snack = remember { SnackbarHostState() }
@@ -118,6 +136,9 @@ fun GuardianRoot(vm: GuardianViewModel) {
                 is Route.Check -> CheckDetailScreen(s, top.id, vm, nav, opened)
                 is Route.App -> AppDetailScreen(s, top.pkg, nav, opened)
                 is Route.GuideRoute -> GuideScreen(s, top.id, vm, nav, opened)
+                Route.Protection -> ProtectionScreen(s, vm, nav, opened)
+                Route.Firewall -> FirewallScreen(s, vm, nav, opened)
+                Route.Cleanup -> CleanupScreen(s, vm, nav, opened)
             }
         }
     }

@@ -104,6 +104,8 @@ fun HomeScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (SettingsAct
 
         s.error?.let { GCard(accent = G.red) { Text(it, color = G.red) } }
 
+        ProtectionSummaryCard(s, nav)
+
         Button(onClick = { vm.scan() }, enabled = !s.scanning, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text(if (s.scanning) "Probíhá kontrola…" else "Spustit kompletní kontrolu")
         }

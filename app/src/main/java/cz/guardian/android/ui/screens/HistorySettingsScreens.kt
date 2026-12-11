@@ -153,10 +153,13 @@ fun SettingsScreen(s: UiState, vm: GuardianViewModel, opened: (SettingsAction) -
         PermRow("Přehled všech aplikací (QUERY_ALL_PACKAGES)", "Bez něj by Android 11+ ukázal jen zlomek aplikací a kontrola by byla nepravdivá. Uděluje se při instalaci.")
         PermRow("Stav sítě (ACCESS_NETWORK_STATE)", "Pouze zjištění, zda je aktivní VPN. Obsah provozu nečte.")
         PermRow("Upozornění (POST_NOTIFICATIONS)", "Volitelné. Jen pro hlášení nových nálezů." + if (Build.VERSION.SDK_INT < 33) " Na této verzi Androidu se uděluje automaticky." else "")
-        PermRow("Spouštění po restartu, probuzení (WorkManager)", "Přidává knihovna WorkManager, aby plánované kontroly přežily restart telefonu.")
+        PermRow("Spouštění po restartu (RECEIVE_BOOT_COMPLETED)", "Obnoví plánované kontroly, okamžitý dohled a firewall po restartu telefonu.")
+        PermRow("Služba v popředí (FOREGROUND_SERVICE)", "Jen pokud zapneš Okamžitý dohled. Vždy s viditelným oznámením.")
+        PermRow("VPN (BIND_VPN_SERVICE)", "Jen pokud zapneš Firewall. Do VPN jdou pouze blokované aplikace a jejich data se zahazují.")
+        PermRow("Přístup k oznámením (volitelný)", "Jen pokud zapneš Hlídání přihlášení. Čte pouze oznámení Googlu, WhatsAppu, Telegramu, Signalu, Mety a SMS aplikace; text neukládá.")
         GCard(accent = G.green) {
             Text("Guardian NEMÁ oprávnění k internetu", fontWeight = FontWeight.SemiBold)
-            Dim("Technicky tak nemůže nic odeslat. Neobsahuje reklamy ani analytiku. Nečte SMS, zprávy, oznámení, polohu, mikrofon ani kameru.")
+            Dim("Technicky tak nemůže nic odeslat – ani firewall, ani hlídání přihlášení. Neobsahuje reklamy ani analytiku. Nepoužívá polohu, mikrofon ani kameru a nečte SMS. Oznámení čte jen tehdy, když sám/sama zapneš hlídání přihlášení.")
         }
 
         SectionTitle("Data")

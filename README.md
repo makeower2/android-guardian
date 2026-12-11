@@ -2,7 +2,7 @@
 
 Česká aplikace pro Android 8.0+. Pomáhá zjistit, zda k telefonu, poloze, účtům nebo zprávám uživatele nemá přístup jiná osoba. Funguje plně lokálně, bez internetu, bez reklam a bez analytiky. Je zdarma.
 
-**Stav: verze 0.1.0 – první funkční verze (etapy 1–4 a základ etapy 5). APK se sestavuje, 23 testů prochází (včetně simulace Androidu 8, 10 a 13). Na skutečném telefonu zatím netestováno – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
+**Stav: verze 0.2.0 – přidána aktivní ochrana (hlídání přihlášení, okamžitý dohled, blokovací firewall, úklid přístupů). 37 testů prochází v simulaci Androidu 8, 10 a 13. Verze 0.1.0 běží na jednom fyzickém telefonu; verze 0.2.0 na skutečném telefonu zatím netestována – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
 
 ## Stažení
 **[⬇ Stáhnout nejnovější verzi (APK)](https://github.com/makeower2/android-guardian/releases/latest)**
@@ -14,7 +14,7 @@
 Pravost APK si můžeš ověřit otiskem podpisového certifikátu (SHA-256):
 `F0:FE:BF:A8:3C:72:87:04:C6:85:70:94:35:52:11:C0:8E:75:6D:BA:C8:5E:92:AC:D9:E4:1D:5A:FB:7E:37:62`
 
-> Verze 0.1.0 zatím nebyla testována na fyzickém telefonu – jen v simulaci Androidu 8, 10 a 13.
+> Aktualizace: novou verzi stačí nainstalovat přes starou, data zůstanou zachována (stejný podpisový klíč).
 
 ## Co umí
 - Detekci zařízení (výrobce, model, Android, záplata, nadstavba) a přehled dostupných kontrol.
@@ -23,6 +23,12 @@ Pravost APK si můžeš ověřit otiskem podpisového certifikátu (SHA-256):
 - Skóre se srážkami a pokrytím, které počítá jen provedené kontroly.
 - Lokální historii, porovnání změn mezi kontrolami, export a sdílení (jen po potvrzení).
 - Plánované kontroly (WorkManager) ve třech režimech dohledu a upozornění.
+- **Aktivní ochranu (0.2.0, vše volitelné):**
+  - *Hlídání přihlášení:* okamžitý poplach, když Google, WhatsApp, Telegram, Signal nebo Meta oznámí nové přihlášení či propojené zařízení, nebo když přijde nevyžádaný ověřovací kód v SMS. Text oznámení se neukládá.
+  - *Okamžitý dohled:* do pár sekund zachytí instalaci aplikace, zapnutí služby usnadnění, přístupu k oznámením nebo ladění USB.
+  - *Firewall:* lokální VPN, která odřízne od internetu podezřelé aplikace a nástroje vzdáleného ovládání. Volitelně umí karanténu nových aplikací a režim uzamčení. Data nikam neposílá.
+  - *Úklid přístupů:* průvodce, který odhlásí všechna ostatní zařízení ze všech účtů a pomůže změnit hesla. Řeší i dávná cizí přihlášení. Po 30 dnech připomene opakování.
+- Rozpoznává aplikace, které umí číst i odesílat SMS (možné přeposílání ověřovacích kódů).
 
 ## Dokumentace
 - [Technická analýza, matice kompatibility, knihovny, oprávnění, omezení](docs/01_TECHNICKA_ANALYZA.md)

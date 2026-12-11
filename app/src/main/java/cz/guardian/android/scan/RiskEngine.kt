@@ -86,6 +86,9 @@ object RiskEngine {
         if (app.requests(Perm.OVERLAY)) { reqOnly += "Žádá zobrazení přes jiné aplikace" }
         if (app.requests(Perm.INSTALL)) { reqOnly += "Žádá instalaci dalších aplikací" }
 
+        val smsForward = (app.has(Perm.READ_SMS) || app.has(Perm.RECEIVE_SMS)) && app.has(Perm.SEND_SMS)
+        if (smsForward) { pts += 10; reasons += "Umí SMS číst i odesílat – technicky může přeposílat ověřovací kódy jinam." }
+
         val remote = app.packageName in REMOTE_TOOLS
         if (remote) { pts += 10; reasons += "Jde o nástroj pro vzdálený přístup (${REMOTE_TOOLS[app.packageName]})." }
 
@@ -112,6 +115,10 @@ object RiskEngine {
             }
             remote && acc -> {
                 reasons += "Nástroj pro vzdálený přístup má zapnutou službu usnadnění – umožňuje vzdálené OVLÁDÁNÍ telefonu."
+                RiskLevel.SUSPICIOUS
+            }
+            smsForward && (outside || hidden || strongAccess) -> {
+                reasons += "Přeposílání SMS u aplikace mimo obchod, skryté nebo s privilegovaným přístupem."
                 RiskLevel.SUSPICIOUS
             }
             surveillance >= 5 || (strongAccess && surveillance >= 3) -> {

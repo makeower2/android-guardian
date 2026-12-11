@@ -1,5 +1,24 @@
 # Testovací plán a výsledky
 
+## Výsledky k verzi 0.2.0 (11. 12. 2026)
+
+| Co | Stav | Poznámka |
+|---|---|---|
+| `assembleDebug`, `assembleRelease` (podepsané) | **PROŠLO** | 1,37 MB, otisk certifikátu shodný s 0.1.0 (aktualizace přes starou verzi funguje) |
+| Lint | **0 chyb** | jen varování o novějších verzích knihoven |
+| Manifest | **OVĚŘENO** | INTERNET stále chybí; přibyly FOREGROUND_SERVICE(_SPECIAL_USE), RECEIVE_BOOT_COMPLETED |
+| Unit testy celkem | **37/37 PROŠLO** | z toho nové: `ProtectionLogicTest` (12) – AlertMatcher (Telegram, WhatsApp, Google, Gmail, SMS kód, ignorování zpráv od lidí), FirewallPolicy (výchozí pravidla, systémové aplikace, ruční výjimky, karanténa, uzamčení), Cleanup, přeposílání SMS |
+| UI: Domů → Aktivní ochrana → Firewall → Úklid přístupů | **PROŠLO** (Android 8.0 a 13) | Robolectric |
+| Skutečná VPN, listener oznámení, služba v popředí | **NEOTESTOVÁNO** | Robolectric je neumí spustit doopravdy – nutný test na telefonu |
+
+### Ruční test na telefonu (0.2.0)
+1. Aktivní ochrana → Firewall → Zapnout → potvrdit dialog VPN. V liště se objeví klíček VPN.
+2. U libovolné neškodné aplikace (např. prohlížeč) přepnout „internet“ na blokováno → stránka se nenačte. Přepnout zpět → načte se.
+3. Zapnout jinou VPN → Guardian musí poslat upozornění „Firewall byl vypnut“.
+4. Zapnout Okamžitý dohled → nainstalovat libovolnou aplikaci → do ~5 s upozornění.
+5. Povolit hlídání přihlášení → přihlásit se do Telegramu/WhatsApp Web z jiného zařízení → poplach.
+6. Restart telefonu → dohled i firewall se samy obnoví.
+
 ## Výsledky k verzi 0.1.0 (10. 12. 2026)
 
 | Co | Stav | Poznámka |

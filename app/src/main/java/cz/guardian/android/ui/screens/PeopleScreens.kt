@@ -67,6 +67,9 @@ fun PeopleScreen(s: UiState, nav: Nav) {
         GCard(accent = G.blue) {
             Dim("Guardian nezjistí, KDO konkrétně má přístup, ani identitu osoby podle telefonního čísla. Pomůže ti najít místa, kde přístup existuje, a odebrat ho.")
         }
+        Button(onClick = { nav.go(Route.Cleanup) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text("Úklid přístupů – odhlásit všechna cizí zařízení")
+        }
         if (r == null) { Dim("Nejprve proběhne kontrola…"); return@Column }
         PeopleCategory.entries.forEach { cat ->
             val auto = AUTO_BY_CATEGORY[cat].orEmpty().mapNotNull { id -> r.results.firstOrNull { it.id == id } }

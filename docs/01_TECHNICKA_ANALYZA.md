@@ -185,12 +185,33 @@ Nepoužívá se žádné reklamní ani analytické SDK, Firebase ani Google Play
 | `QUERY_ALL_PACKAGES` | Bez něj Android 11+ vrátí jen malou část aplikací | instalační |
 | `ACCESS_NETWORK_STATE` | Zjištění aktivní VPN | instalační |
 | `POST_NOTIFICATIONS` | Volitelná upozornění (Android 13+ se ptá) | runtime |
-| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` | Přidává WorkManager, aby plán přežil restart | instalační |
+| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` | Plán kontrol, dohled a firewall přežijí restart | instalační |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Okamžitý dohled (jen po zapnutí, vždy s viditelným oznámením) | instalační |
+| `BIND_VPN_SERVICE` (služba) | Firewall – systém se před zapnutím zeptá na souhlas | systémový dialog |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` (služba) | Hlídání přihlášení – uživatel povoluje ručně v Nastavení | zvláštní přístup |
 | ~~`INTERNET`~~ | **Výslovně odstraněno** | – |
 
-## 11. Známá omezení verze 0.1.0
+## 11. Aktivní ochrana (verze 0.2.0)
+
+**Změna pravidla zadání.** Zadání říká, že Guardian „nesmí zaznamenávat obsah oznámení“. Hlídání přihlášení musí obsah oznámení *číst*, jinak upozornění nerozpozná. Uživatel tuto změnu odsouhlasil. Platí tyto zásady:
+- Služba čte jen oznámení balíčků Google (gms, Gmail), WhatsApp, Telegram, Signal, Messenger, Facebook, Instagram a výchozí SMS aplikace. Ostatní oznámení ignoruje hned na prvním řádku.
+- Text se zpracuje v paměti (`AlertMatcher`, čistá funkce) a zahodí se. Do databáze se uloží jen kategorie, např. „Bezpečnostní upozornění: Telegram“.
+- Aplikace nemá oprávnění INTERNET, takže text nemůže nikam odeslat.
+- U komunikačních aplikací se reaguje jen na oznámení, jejichž titulek je název služby. Zprávy od lidí se tak nevyhodnocují.
+
+| Modul | Technika | Co nezvládne |
+|---|---|---|
+| Hlídání přihlášení | `NotificationListenerService` | Přihlášení, která vznikla před zapnutím. Služby, které upozornění posílají jen e-mailem na jiné zařízení. Změny formulací (vzory jsou v jednom souboru). Android 13+ u aplikace instalované mimo obchod vyžaduje „Povolit omezená nastavení“. |
+| Okamžitý dohled | služba v popředí, `ACTION_PACKAGE_ADDED/REPLACED`, `ContentObserver` na `Settings.Secure` / `Global` | Změny správců zařízení a oprávnění se zachytí až plánovanou kontrolou. Agresivní správa baterie (Xiaomi, Huawei) může službu ukončit. |
+| Firewall | `VpnService` jen s `addAllowedApplication` pro blokované aplikace, pakety se zahazují. Bez oprávnění INTERNET. | Současně běží jen jedna VPN. Neblokuje SMS ani přesměrování u operátora. Zablokovaná aplikace může data sbírat a odeslat je později. Spyware se službou usnadnění může VPN vypnout. To Guardian zaznamená (`onRevoke`) a ohlásí. |
+| Úklid přístupů | průvodce s odkazy (`Cleanup.kt`), stav v nastavení | Nic neprovádí sám. Kroky dělá uživatel v nastavení služeb. |
+| Přeposílání SMS | pravidlo v `RiskEngine`: čtení/příjem SMS + odesílání SMS + (mimo obchod, skrytá nebo se silným přístupem) = Podezřelá | Odeslání SMS jinou aplikací nelze zablokovat. |
+
+„Zablokovat přeposílání hesel a ovládání na dálku“ je tedy řešeno nepřímo: firewall odřízne podezřelé aplikace a nástroje vzdáleného přístupu od internetu, hlídání odhalí převzetí účtu a úklid zneplatní uniklá hesla i relace.
+
+## 12. Známá omezení verze 0.2.0
 - Texty jsou zatím přímo v kódu, ne v `strings.xml`. Aplikace je jen česká, ale lokalizace bude vyžadovat přesun textů.
 - Kontrola „jednotlivého modulu“ spustí celou kontrolu (trvá sekundy), aby výsledky byly konzistentní.
-- Bez UsageStats a firewallu (etapy 5b a 6).
+- Bez UsageStats (etapa 5b).
 - Android Keystore se v této verzi nepoužívá. Aplikace neukládá žádné tajemství (hesla, tokeny), které by bylo co šifrovat. Databáze je v soukromém úložišti aplikace a je vyřazena ze zálohování. Šifrování databáze (SQLCipher) by přidalo ~3 MB nativních knihoven a ochrana by stejně stála na stejném zámku telefonu.
 - Vydavatele aplikace Android běžné aplikaci spolehlivě nesděluje. Místo něj se zobrazuje zdroj instalace.

@@ -22,6 +22,8 @@ data class ScanReport(
     /** Nové nálezy a změny oproti minulé kontrole – podklad pro upozornění. */
     val changes: List<EventRow>,
     val guides: List<Guide>,
+    /** Uživatelské aplikace nové od minulé kontroly. */
+    val newApps: List<String> = emptyList(),
 )
 
 object Scanner {
@@ -73,10 +75,12 @@ object Scanner {
         val snaps = assessments.filter { !it.app.isSystem }.map {
             AppSnap(it.app.packageName, it.app.label, it.capabilities.toSet(), it.privileged.toSet())
         }
+        val newApps = mutableListOf<String>()
         if (prev.isNotEmpty()) {
             snaps.forEach { s ->
                 val old = prev[s.pkg]
                 if (old == null) {
+                    newApps += s.pkg
                     val sensitive = s.sensitive.isNotEmpty() || s.privileged.isNotEmpty()
                     changes += EventRow(ts = now, type = "Nová aplikace", source = "Správce balíčků (automaticky)",
                         result = s.label + if (sensitive) " – citlivé přístupy: " + (s.privileged + s.sensitive).joinToString() else "",
@@ -111,6 +115,6 @@ object Scanner {
             recommendation = if (changes.isEmpty()) "" else "Nových změn: ${changes.size}."))
         db.addScan(now, trigger, score.value, score.performed, score.automaticTotal, score.risks, score.serious)
 
-        return ScanReport(now, trigger, device, results, assessments, score, changes, guides)
+        return ScanReport(now, trigger, device, results, assessments, score, changes, guides, newApps)
     }
 }
