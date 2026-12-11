@@ -45,6 +45,7 @@ Vše je dobrovolné a lze to kdykoli vypnout.
 3. **Firewall.** Po zapnutí se Android zeptá na souhlas s VPN. Podezřelé aplikace a nástroje vzdáleného ovládání (TeamViewer, AnyDesk, AirDroid…) ztratí internet. Nemohou tedy nic odeslat ani umožnit ovládání telefonu. U každé aplikace můžeš internet ručně zakázat nebo povolit.
    - *Karanténa nových aplikací:* nová aplikace je bez internetu, dokud ji neschválíš.
    - *Režim uzamčení:* internet mají jen systémové a tebou schválené aplikace.
+   - **Odblokování:** Guardian nejdřív nabídne vyčištění aplikace (Úložiště → Vymazat data, Oprávnění → Nepovolit). Během blokace totiž mohla data sbírat a po povolení internetu by je odeslala. Odebrání oprávnění Guardian ověří sám. Vymazání dat ověřit nemůže, to potvrzuješ zaškrtnutím. Nejjistější je aplikaci odinstalovat a znovu stáhnout z obchodu.
    - Firewall nemůže běžet současně s jinou VPN. Doporučujeme zapnout „Trvalá VPN“ pro Guardian.
 4. **Úklid přístupů.** Průvodce nejdřív ověří, že telefon nemá nic, co by mohlo odposlechnout nová hesla. Pak tě provede změnou hesla Google, odhlášením cizích zařízení v Googlu, WhatsAppu, Telegramu, Signalu a Facebooku, kontrolou sdílení polohy a přesměrování hovorů. **Tím se odpojí i ten, kdo je přihlášený už dávno.** Za 30 dní Guardian připomene opakování.
 

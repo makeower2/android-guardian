@@ -36,11 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cz.guardian.android.firewall.AppAccess
 import cz.guardian.android.firewall.Firewall
 import cz.guardian.android.scan.ActionKind
 import cz.guardian.android.scan.Cleanup
@@ -188,6 +190,7 @@ fun FirewallScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (Setting
     val ctx = LocalContext.current
     var explain by remember { mutableStateOf(false) }
     var showSystem by rememberSaveable { mutableStateOf(false) }
+    var resetFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) vm.firewallStart()
         else Toast.makeText(ctx, "Bez souhlasu se VPN nelze firewall zapnout.", Toast.LENGTH_LONG).show()
@@ -254,7 +257,9 @@ fun FirewallScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (Setting
                         if (a.level == RiskLevel.SUSPICIOUS || a.level == RiskLevel.UNUSUAL) Pill(a.level.label, levelColor(a.level))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Switch(checked = reason == null, onCheckedChange = { allow -> vm.setAppBlocked(pkg, a.app.label, !allow) })
+                        Switch(checked = reason == null, onCheckedChange = { allow ->
+                            if (allow) resetFor = pkg to a.app.label else vm.setAppBlocked(pkg, a.app.label, true)
+                        })
                         Dim(if (reason == null) "internet" else "blokováno")
                     }
                 }
@@ -262,6 +267,12 @@ fun FirewallScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (Setting
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+
+    resetFor?.let { (pkg, label) ->
+        ResetBeforeUnblockDialog(pkg, label, opened,
+            onUnblock = { vm.setAppBlocked(pkg, label, false); resetFor = null },
+            onDismiss = { resetFor = null })
     }
 
     if (explain) AlertDialog(
@@ -361,4 +372,59 @@ fun CleanupScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (Settings
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/**
+ * Před odblokováním: aplikace mohla během blokace sbírat data (nahrávky, zprávy, polohu)
+ * a po obnovení internetu by je odeslala. Guardian vede uživatele k vymazání dat
+ * a odebrání oprávnění a odebrání oprávnění sám ověří.
+ */
+@Composable
+private fun ResetBeforeUnblockDialog(pkg: String, label: String, opened: (SettingsAction) -> Unit, onUnblock: () -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    LifecycleResumeEffect(pkg) { tick++; onPauseOrDispose { } }
+    val installed = remember(tick) { AppAccess.isInstalled(ctx, pkg) }
+    val residual = remember(tick) { AppAccess.residual(ctx, pkg) }
+    var dataCleared by rememberSaveable(pkg) { mutableStateOf(false) }
+    var force by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Vyčistit „$label“ před odblokováním") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (!installed) {
+                    Text("Aplikace už není nainstalovaná – není co čistit.", color = G.green)
+                    return@Column
+                }
+                Text("Během blokace mohla aplikace data dál sbírat (nahrávky, zprávy, polohu) a po povolení internetu by je odeslala. Proto ji nejdřív vyčisti:", style = MaterialTheme.typography.bodySmall)
+                Text("1. Úložiště → Vymazat data (Vymazat vše)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                Text("2. Oprávnění → u každého zvol Nepovolit", style = MaterialTheme.typography.bodySmall)
+                Text("3. Vrať se sem – Guardian oprávnění zkontroluje", style = MaterialTheme.typography.bodySmall)
+                ActionButton(SettingsAction("Otevřít nastavení aplikace", ActionKind.APP_DETAILS, pkg), opened)
+
+                Text("Stále povoleno:", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                if (residual.isEmpty()) Text("nic – oprávnění jsou odebrána ✓", color = G.green, style = MaterialTheme.typography.bodySmall)
+                else residual.forEach { Text("• $it", color = G.red, style = MaterialTheme.typography.bodySmall) }
+
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Checkbox(checked = dataCleared, onCheckedChange = { dataCleared = it })
+                    Text("Data aplikace jsem vymazal(a)", style = MaterialTheme.typography.bodySmall)
+                }
+                Dim("Vymazání dat Guardian ověřit neumí – Android to běžné aplikaci nedovolí. Nejjistější je aplikaci odinstalovat a znovu stáhnout z obchodu.")
+                if (force) Text("Odblokuješ bez vyčištění. Data nasbíraná během blokace může aplikace hned odeslat.", color = G.orange, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+        confirmButton = {
+            val clean = !installed || (residual.isEmpty() && dataCleared)
+            TextButton(onClick = onUnblock, enabled = clean || force) { Text(if (clean) "Odblokovat" else "Odblokovat i tak") }
+        },
+        dismissButton = {
+            Row {
+                if (installed && !force && !(residual.isEmpty() && dataCleared)) TextButton(onClick = { force = true }) { Text("Bez čištění…") }
+                TextButton(onClick = onDismiss) { Text("Nechat blokované") }
+            }
+        },
+    )
 }

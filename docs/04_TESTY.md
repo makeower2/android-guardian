@@ -1,5 +1,8 @@
 # Testovací plán a výsledky
 
+## Verze 0.2.1 (11. 12. 2026)
+Přidáno vyčištění aplikace před odblokováním. Nový test `AppAccessTest` (Android 8 a 13): odinstalovaná aplikace, hlášení jen skutečně povolených citlivých oprávnění. Celkem **41/41 PROŠLO**, lint 0 chyb. Při souběhu s lintem a sestavením jednou vypršel časový limit UI testu; samostatné spuštění prošlo.
+
 ## Výsledky k verzi 0.2.0 (11. 12. 2026)
 
 | Co | Stav | Poznámka |
