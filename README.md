@@ -5,7 +5,7 @@
 **Stav: verze 0.2.0 – přidána aktivní ochrana (hlídání přihlášení, okamžitý dohled, blokovací firewall, úklid přístupů). 37 testů prochází v simulaci Androidu 8, 10 a 13. Verze 0.1.0 běží na jednom fyzickém telefonu; verze 0.2.0 na skutečném telefonu zatím netestována – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
 
 ## Stažení
-**[⬇ Stáhnout nejnovější verzi (APK)](https://github.com/makeower2/android-guardian/releases/latest)**
+**[⬇ Stáhnout nejnovější verzi (APK)](https://github.com/makeower2/android-guardian/raw/main/download/AndroidGuardian.apk)**
 
 1. Otevři odkaz v prohlížeči telefonu a stáhni soubor `AndroidGuardian-…apk`.
 2. Otevři ho. Telefon se zeptá na povolení instalace z prohlížeče – povol.
