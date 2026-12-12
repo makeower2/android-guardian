@@ -102,7 +102,7 @@ Výsledek: `app/build/outputs/apk/release/app-release.apk`.
 ## 10. Aktualizace bez placených služeb
 - Zvyš `versionCode` a `versionName` v `app/build.gradle.kts`.
 - Podepiš **stejným klíčem** a nainstaluj přes starou verzi (`adb install -r`). Data zůstanou.
-- Distribuce zdarma: GitHub Releases (soubor APK) nebo vlastní repozitář F-Droid. Aplikace sama aktualizace nekontroluje, protože nemá přístup k internetu.
+- Distribuce zdarma: GitHub Releases (soubor APK) nebo vlastní repozitář F-Droid. Od verze 0.3.0 aplikace umí zkontrolovat aktualizaci (soubor `download/version.json`). Při každém vydání proto aktualizuj `download/AndroidGuardian.apk` i `download/version.json` (versionCode musí odpovídat `app/build.gradle.kts`).
 
 ## Volitelně: Android Studio
 Stáhni z developer.android.com/studio, rozbal do `~/android-studio` a spusť `bin/studio.sh`. Otevři složku projektu. Na 4 GB RAM to doporučuji jen bez emulátoru.

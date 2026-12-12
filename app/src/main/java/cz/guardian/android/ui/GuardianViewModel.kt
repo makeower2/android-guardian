@@ -18,6 +18,21 @@ import cz.guardian.android.firewall.Firewall
 import cz.guardian.android.scan.BlockReason
 import cz.guardian.android.scan.FirewallSettings
 import cz.guardian.android.watch.WatchService
+import cz.guardian.android.identity.Engine
+import cz.guardian.android.identity.FindingStatus
+import cz.guardian.android.identity.IdFinding
+import cz.guardian.android.identity.IdItem
+import cz.guardian.android.identity.IdRequest
+import cz.guardian.android.identity.IdSearch
+import cz.guardian.android.identity.IdSummary
+import cz.guardian.android.identity.IdType
+import cz.guardian.android.identity.IdentityScore
+import cz.guardian.android.identity.IdentityStore
+import cz.guardian.android.identity.Relevance
+import cz.guardian.android.identity.RequestStatus
+import cz.guardian.android.identity.Templates
+import cz.guardian.android.update.UpdateInfo
+import cz.guardian.android.update.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +63,32 @@ data class UiState(
     val cleanupCompletedAt: Long? = null,
     /** Cíl z oznámení (firewall, cleanup, history…) čekající na otevření. */
     val pendingTarget: String? = null,
+    // ---- Ochrana identity ----
+    val id: IdentityState = IdentityState(),
+    /** Odkaz sdílený z prohlížeče, čeká na uložení jako nález. */
+    val pendingShare: String? = null,
+    // ---- Aktualizace ----
+    val updateAuto: Boolean = false,
+    val updateChecking: Boolean = false,
+    val updateInfo: UpdateInfo? = null,
+    val updateError: String? = null,
+    val updateCheckedAt: Long = 0L,
+)
+
+data class IdentityState(
+    val loaded: Boolean = false,
+    val consent: Boolean = false,
+    val items: List<IdItem> = emptyList(),
+    val searches: List<IdSearch> = emptyList(),
+    val findings: List<IdFinding> = emptyList(),
+    val requests: List<IdRequest> = emptyList(),
+    val verified: Map<String, Long> = emptyMap(),
+    val summary: IdSummary? = null,
+    val engine: Engine = Engine.GOOGLE,
+    val engineNoticeSeen: Boolean = false,
+    val reminderDays: Int = 90,
+    val ownerName: String = "",
+    val ownerContact: String = "",
 )
 
 class GuardianViewModel(app: Application) : AndroidViewModel(app) {
@@ -60,7 +101,9 @@ class GuardianViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UiState> = _state
 
-    init { refreshHistory(); refreshProtection() }
+    private val idStore = IdentityStore(app)
+
+    init { refreshHistory(); refreshProtection(); refreshIdentity(); _state.update { it.copy(updateAuto = Prefs.updateAuto(app), updateCheckedAt = Prefs.updateCheckedAt(app)) } }
 
     fun refreshProtection() {
         val c = ctx
@@ -252,7 +295,7 @@ class GuardianViewModel(app: Application) : AndroidViewModel(app) {
                 ctx.getSharedPreferences("guardian_firewall", android.content.Context.MODE_PRIVATE).edit().clear().commit()
             }
             Monitoring.cancel(ctx)
-            _state.value = UiState(mode = Prefs.mode(ctx), monitoring = Prefs.monitoring(ctx), showSystem = false, onboarded = false, message = "Všechna data Guardianu byla smazána.")
+            _state.value = UiState(id = IdentityState(loaded = true), mode = Prefs.mode(ctx), monitoring = Prefs.monitoring(ctx), showSystem = false, onboarded = false, message = "Všechna data Guardianu byla smazána.")
         }
     }
 
@@ -271,4 +314,142 @@ class GuardianViewModel(app: Application) : AndroidViewModel(app) {
     fun reportShared() = log("Sdílení reportu", "Uživatel potvrdil sdílení reportu", Severity.LOW)
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    // =====================================================================
+    // Ochrana digitální identity – vše lokálně; data opouštějí telefon jen
+    // když uživatel sám otevře vyhledávač nebo odešle žádost.
+    // =====================================================================
+    fun refreshIdentity() {
+        viewModelScope.launch {
+            val c = ctx
+            val st = withContext(Dispatchers.IO) {
+                val items = idStore.items(); val searches = idStore.searches(); val findings = idStore.findings(); val requests = idStore.requests()
+                IdentityState(
+                    loaded = true, consent = Prefs.idConsent(c), items = items, searches = searches, findings = findings, requests = requests,
+                    verified = idStore.verified(),
+                    summary = IdentityScore.compute(items, searches, findings, requests, System.currentTimeMillis()),
+                    engine = runCatching { Engine.valueOf(Prefs.idEngine(c)) }.getOrDefault(Engine.GOOGLE),
+                    engineNoticeSeen = Prefs.idEngineNoticeSeen(c), reminderDays = Prefs.idReminderDays(c),
+                    ownerName = Prefs.idOwnerName(c), ownerContact = Prefs.idOwnerContact(c),
+                )
+            }
+            _state.update { it.copy(id = st) }
+        }
+    }
+
+    private fun idLog(type: String, result: String, severity: Severity = Severity.INFO, rec: String = "") {
+        // Do historie se NEZAPISUJÍ samotné údaje (číslo, e-mail, jméno) – jen typ a název webu.
+        viewModelScope.launch(Dispatchers.IO) {
+            db.addEvent(EventRow(ts = System.currentTimeMillis(), type = type, source = "Ochrana identity", result = result, severity = severity, recommendation = rec))
+            val ev = db.events()
+            _state.update { it.copy(events = ev) }
+        }
+    }
+
+    private fun idIo(block: () -> Unit) {
+        viewModelScope.launch { withContext(Dispatchers.IO) { block() }; refreshIdentity() }
+    }
+
+    fun idAcceptConsent() { Prefs.setIdConsent(ctx, true); idLog("Ochrana identity zapnuta", "Uživatel potvrdil, že prověřuje jen vlastní údaje."); refreshIdentity() }
+    fun idEngineNoticeSeen() { Prefs.setIdEngineNoticeSeen(ctx); refreshIdentity() }
+    fun idSetEngine(e: Engine) { Prefs.setIdEngine(ctx, e.name); refreshIdentity() }
+    fun idSetReminderDays(d: Int) { Prefs.setIdReminderDays(ctx, d); refreshIdentity() }
+    fun idSetOwner(name: String, contact: String) { Prefs.setIdOwner(ctx, name.trim(), contact.trim()); refreshIdentity() }
+
+    fun idAddItem(type: IdType, value: String) = idIo { idStore.addItem(type, value) }.also { idLog("Identita: přidán údaj", type.label) }
+    fun idDeleteItem(item: IdItem) = idIo { idStore.deleteItem(item.id) }.also { idLog("Identita: odebrán údaj", item.type.label) }
+
+    /** Zaznamená, že uživatel otevřel vyhledávání v prohlížeči. */
+    fun idSearched(type: IdType, engine: Engine, pack: String) {
+        idIo { idStore.addSearch(IdSearch(ts = System.currentTimeMillis(), itemType = type, engine = engine.label, pack = pack)) }
+        idLog("Identita: kontrola", "${type.label} – $pack (${engine.label}). Hledání proběhlo v prohlížeči.")
+    }
+
+    fun idSaveFinding(f: IdFinding, onSaved: (Long) -> Unit = {}) {
+        val isNew = f.id == 0L
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { idStore.saveFinding(f) }
+            onSaved(id); refreshIdentity()
+        }
+        if (isNew) idLog("Identita: nový nález", "${f.category.label} – ${f.site.ifBlank { "neuvedený web" }}", Severity.MEDIUM,
+            "Otevři nález a prověř možnost odstranění.")
+        _state.update { it.copy(message = if (isNew) "Nález uložen." else "Nález upraven.") }
+    }
+    fun idSetRelevance(f: IdFinding, r: Relevance) = idSaveFinding(f.copy(relevance = r, checkedTs = System.currentTimeMillis()))
+    fun idSetFindingStatus(f: IdFinding, st: FindingStatus) {
+        idSaveFinding(f.copy(status = st, checkedTs = System.currentTimeMillis()))
+        if (st == FindingStatus.RESOLVED) idLog("Identita: nález vyřešen", "${f.site}: údaje odstraněny nebo skryty.")
+    }
+    fun idDeleteFinding(f: IdFinding) = idIo { idStore.deleteFinding(f.id) }
+
+    fun idSaveRequest(q: IdRequest, onSaved: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { idStore.saveRequest(q) }
+            onSaved(id); refreshIdentity()
+        }
+    }
+
+    /** Uživatel potvrdil, že žádost SÁM odeslal (Guardian nic neodesílá). */
+    fun idMarkSent(q: IdRequest) {
+        val now = System.currentTimeMillis()
+        val sent = q.copy(status = RequestStatus.SENT, sentTs = now, followUpTs = now + Templates.FOLLOW_UP_DAYS * 24L * 3600 * 1000)
+        idIo {
+            idStore.saveRequest(sent)
+            q.findingId?.let { fid -> idStore.findings().firstOrNull { it.id == fid }?.let { idStore.saveFinding(it.copy(status = FindingStatus.REQUESTED, checkedTs = now)) } }
+        }
+        idLog("Identita: žádost odeslána", "${q.service} – ${q.type.label}. Kontrola za ${Templates.FOLLOW_UP_DAYS} dní.")
+    }
+
+    fun idSetRequestStatus(q: IdRequest, st: RequestStatus) {
+        val now = System.currentTimeMillis()
+        idIo {
+            idStore.saveRequest(q.copy(status = st))
+            if (st == RequestStatus.DONE) q.findingId?.let { fid ->
+                idStore.findings().firstOrNull { it.id == fid }?.let { idStore.saveFinding(it.copy(status = FindingStatus.RESOLVED, checkedTs = now)) }
+            }
+        }
+        idLog("Identita: stav žádosti", "${q.service}: ${st.label}")
+    }
+    fun idDeleteRequest(q: IdRequest) = idIo { idStore.deleteRequest(q.id) }
+
+    fun idSetVerified(serviceId: String, verified: Boolean) = idIo { idStore.setVerified(serviceId, if (verified) System.currentTimeMillis() else null) }
+
+    fun idWipe() {
+        idIo { idStore.wipe(); Prefs.clearIdentity(ctx) }
+        idLog("Identita: data smazána", "Uživatel smazal všechny údaje a záznamy ochrany identity.")
+        _state.update { it.copy(message = "Údaje ochrany identity byly smazány.") }
+    }
+
+    /** Text sdílený z jiné aplikace (prohlížeče). */
+    fun onSharedText(text: String?) {
+        val url = text?.let { IdentityScore.extractUrl(it) } ?: return
+        _state.update { it.copy(pendingShare = url) }
+    }
+    fun consumeShare() = _state.update { it.copy(pendingShare = null) }
+
+    // =====================================================================
+    // Aktualizace – jediné použití internetu.
+    // =====================================================================
+    fun setUpdateAuto(v: Boolean) {
+        Prefs.setUpdateAuto(ctx, v)
+        _state.update { it.copy(updateAuto = v) }
+        log("Změna nastavení", if (v) "Automatická kontrola aktualizací zapnuta" else "Automatická kontrola aktualizací vypnuta")
+    }
+
+    fun checkUpdate() {
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true, updateError = null) }
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) { Updater.fetch(ctx) }
+            val now = System.currentTimeMillis()
+            Prefs.setUpdateCheckedAt(ctx, now)
+            res.onSuccess { info ->
+                Prefs.setUpdateLatest(ctx, info.versionName)
+                _state.update { it.copy(updateChecking = false, updateInfo = info, updateCheckedAt = now) }
+            }.onFailure { t ->
+                _state.update { it.copy(updateChecking = false, updateCheckedAt = now,
+                    updateError = "Kontrola se nezdařila (${t.message ?: t.javaClass.simpleName}). Zkontroluj připojení k internetu.") }
+            }
+        }
+    }
 }

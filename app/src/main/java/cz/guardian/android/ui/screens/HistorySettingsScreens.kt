@@ -118,6 +118,9 @@ fun SettingsScreen(s: UiState, vm: GuardianViewModel, opened: (SettingsAction) -
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text("Nastavení", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
 
+        SectionTitle("Aktualizace")
+        UpdateCard(s, vm)
+
         SectionTitle("Automatický dohled")
         GCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,9 +160,10 @@ fun SettingsScreen(s: UiState, vm: GuardianViewModel, opened: (SettingsAction) -
         PermRow("Služba v popředí (FOREGROUND_SERVICE)", "Jen pokud zapneš Okamžitý dohled. Vždy s viditelným oznámením.")
         PermRow("VPN (BIND_VPN_SERVICE)", "Jen pokud zapneš Firewall. Do VPN jdou pouze blokované aplikace a jejich data se zahazují.")
         PermRow("Přístup k oznámením (volitelný)", "Jen pokud zapneš Hlídání přihlášení. Čte pouze oznámení Googlu, WhatsAppu, Telegramu, Signalu, Mety a SMS aplikace; text neukládá.")
+        PermRow("Internet (INTERNET) – jen pro aktualizace", "Jediný dotaz na soubor s číslem verze v repozitáři projektu na GitHubu, a to jen když klepneš na „Zkontrolovat“ nebo zapneš automatickou kontrolu. Neodesílá žádné údaje o tobě ani o telefonu – GitHub uvidí jen IP adresu a čas.")
         GCard(accent = G.green) {
-            Text("Guardian NEMÁ oprávnění k internetu", fontWeight = FontWeight.SemiBold)
-            Dim("Technicky tak nemůže nic odeslat – ani firewall, ani hlídání přihlášení. Neobsahuje reklamy ani analytiku. Nepoužívá polohu, mikrofon ani kameru a nečte SMS. Oznámení čte jen tehdy, když sám/sama zapneš hlídání přihlášení.")
+            Text("Guardian nic neodesílá", fontWeight = FontWeight.SemiBold)
+            Dim("Internet používá výhradně ke kontrole čísla nejnovější verze. Výsledky kontrol, historie, údaje identity ani obsah oznámení telefon neopouštějí. Neobsahuje reklamy ani analytiku. Nepoužívá polohu, mikrofon ani kameru a nečte SMS. Oznámení čte jen tehdy, když sám/sama zapneš hlídání přihlášení.")
         }
 
         SectionTitle("Data")
@@ -211,7 +215,7 @@ fun OnboardingScreen(onStart: () -> Unit) {
         }
         GCard(accent = G.blue) {
             Text("Soukromí", fontWeight = FontWeight.SemiBold)
-            Dim("Vše probíhá v telefonu. Aplikace nemá přístup k internetu, nečte zprávy ani oznámení a nic neodesílá.")
+            Dim("Vše probíhá v telefonu. Aplikace nečte zprávy ani oznámení a nic o tobě neodesílá. Internet používá jen ke kontrole aktualizací, a to až když ji zapneš.")
         }
         GCard(accent = G.red) {
             Text("Pokud tě někdo ohrožuje", fontWeight = FontWeight.SemiBold)
@@ -219,4 +223,44 @@ fun OnboardingScreen(onStart: () -> Unit) {
         }
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) { Text("Rozumím, spustit první kontrolu") }
     }
+}
+
+@Composable
+private fun UpdateCard(s: UiState, vm: GuardianViewModel) {
+    val ctx = LocalContext.current
+    var explain by remember { mutableStateOf(false) }
+    val info = s.updateInfo
+    val newer = info != null && cz.guardian.android.update.Updater.isNewer(info)
+    GCard(accent = if (newer) G.orange else null) {
+        Text("Nainstalovaná verze: ${BuildConfigInfo.versionName(ctx)}", fontWeight = FontWeight.SemiBold)
+        when {
+            s.updateChecking -> Dim("Zjišťuji nejnovější verzi…")
+            s.updateError != null -> Text(s.updateError, color = G.orange, style = MaterialTheme.typography.bodySmall)
+            newer -> {
+                Text("K dispozici je verze ${info!!.versionName}", color = G.orange, fontWeight = FontWeight.SemiBold)
+                if (info.notes.isNotBlank()) Dim(info.notes)
+                Button(onClick = {
+                    cz.guardian.android.ui.Actions.open(ctx, SettingsAction("Stáhnout", ActionKind.URL, cz.guardian.android.update.Updater.DOWNLOAD_URL))
+                }) { Text("Stáhnout v prohlížeči") }
+                Dim("Po stažení otevři soubor a zvol Aktualizovat. Android aktualizaci přijme jen se stejným podpisem – podvržené APK se přes Guardian nenainstaluje. Povolení instalace z prohlížeče pak zase vypni.")
+            }
+            info != null -> Dim("Máš nejnovější verzi.")
+        }
+        if (s.updateCheckedAt > 0) Dim("Naposledy zkontrolováno ${cz.guardian.android.scan.Report.time(s.updateCheckedAt)}")
+        TextButton(onClick = { if (s.updateAuto || s.updateCheckedAt > 0) vm.checkUpdate() else explain = true }, enabled = !s.updateChecking) { Text("Zkontrolovat aktualizace") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Kontrolovat automaticky", fontWeight = FontWeight.SemiBold)
+                Dim("Nejvýš jednou denně, během plánované kontroly. Při nové verzi přijde upozornění.")
+            }
+            Switch(checked = s.updateAuto, onCheckedChange = { vm.setUpdateAuto(it) })
+        }
+    }
+    if (explain) AlertDialog(
+        onDismissRequest = { explain = false },
+        title = { Text("Zkontrolovat aktualizace?") },
+        text = { Text("Guardian stáhne malý soubor s číslem nejnovější verze z GitHubu (raw.githubusercontent.com). Neodesílá žádné tvé údaje; GitHub uvidí jen IP adresu a čas dotazu. Toto je jediné použití internetu v aplikaci.") },
+        confirmButton = { TextButton(onClick = { explain = false; vm.checkUpdate() }) { Text("Zkontrolovat") } },
+        dismissButton = { TextButton(onClick = { explain = false }) { Text("Zrušit") } },
+    )
 }

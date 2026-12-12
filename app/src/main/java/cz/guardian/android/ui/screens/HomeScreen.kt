@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +52,7 @@ import cz.guardian.android.ui.Tab
 import cz.guardian.android.ui.UiState
 import cz.guardian.android.ui.severityColor
 import cz.guardian.android.ui.theme.G
+import cz.guardian.android.ui.screens.IdentitySummaryCard
 import cz.guardian.android.work.Notifier
 
 @Composable
@@ -62,8 +67,13 @@ fun HomeScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (SettingsAct
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("ANDROID GUARDIAN", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = G.green)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("ANDROID GUARDIAN", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = G.green, modifier = Modifier.weight(1f))
+            IconButton(onClick = { nav.goTab(Tab.SETTINGS) }) { Icon(Icons.Filled.Settings, contentDescription = "Nastavení") }
+        }
         if (r != null) Dim("${r.device.title} · ${r.device.androidLabel} · ${r.device.skin}")
+
+        Text("A. OCHRANA TELEFONU", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
 
         // ---- Skóre ----
         GCard {
@@ -104,11 +114,20 @@ fun HomeScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (SettingsAct
 
         s.error?.let { GCard(accent = G.red) { Text(it, color = G.red) } }
 
+        PhoneAreas(s, nav)
+
         ProtectionSummaryCard(s, nav)
 
         Button(onClick = { vm.scan() }, enabled = !s.scanning, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text(if (s.scanning) "Probíhá kontrola…" else "Spustit kompletní kontrolu")
         }
+
+        // ---- B. Ochrana digitální identity (samostatné hodnocení) ----
+        Text("B. OCHRANA DIGITÁLNÍ IDENTITY", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        IdentitySummaryCard(s) { nav.goTab(Tab.IDENTITY) }
+        IdentityAreas(s, nav)
+
+        Text("Podrobnosti ochrany telefonu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
 
         // ---- Počty ----
         if (r != null) {
@@ -186,5 +205,61 @@ private fun Stat(label: String, value: String, color: androidx.compose.ui.graphi
             Text(value, style = if (small) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.Bold)
         }
         Dim(label)
+    }
+}
+
+/** Oblast A: přehled jednotlivých oblastí ochrany telefonu s vlastním stavem. */
+@Composable
+private fun PhoneAreas(s: UiState, nav: Nav) {
+    val r = s.report ?: return
+    data class Area(val title: String, val ids: Set<String>, val cats: Set<cz.guardian.android.scan.Category>, val go: () -> Unit)
+    val areas = listOf(
+        Area("Podezřelé aplikace", setOf("app_risk", "install_sources"), emptySet()) { nav.goTab(Tab.APPS) },
+        Area("Sledování polohy", emptySet(), setOf(cz.guardian.android.scan.Category.LOCATION)) { nav.goTab(Tab.CHECKS) },
+        Area("Mikrofon a kamera", emptySet(), setOf(cz.guardian.android.scan.Category.MIC_CAMERA)) { nav.goTab(Tab.CHECKS) },
+        Area("Přístup k SMS a oznámením", emptySet(), setOf(cz.guardian.android.scan.Category.MESSAGES)) { nav.goTab(Tab.CHECKS) },
+        Area("Přístup třetích osob", setOf("accessibility", "device_admin"), setOf(cz.guardian.android.scan.Category.ACCOUNTS)) { nav.goTab(Tab.PEOPLE) },
+        Area("Google účet", emptySet(), setOf(cz.guardian.android.scan.Category.ACCOUNTS)) { nav.goTab(Tab.PEOPLE) },
+        Area("Vzdálený přístup", setOf("remote_tools", "accessibility"), emptySet()) { nav.go(Route.Protection) },
+        Area("Telefonní číslo a přesměrování", emptySet(), setOf(cz.guardian.android.scan.Category.PHONE)) { nav.goTab(Tab.PEOPLE) },
+        Area("Síťový monitoring", setOf("vpn"), emptySet()) { nav.go(Route.Firewall) },
+    )
+    GCard {
+        areas.forEach { a ->
+            val res = r.results.filter { it.id in a.ids || it.category in a.cats }
+            val done = res.filter { it.status == CheckStatus.DONE }
+            val worst = done.flatMap { it.findings }.filter { it.severity.weight > 0 }.maxByOrNull { it.severity.ordinal }
+            val manual = res.any { it.status == CheckStatus.MANUAL }
+            val (color, word) = when {
+                worst != null -> severityColor(worst.severity) to worst.severity.label
+                done.isNotEmpty() -> G.green to "v pořádku"
+                manual || a.title == "Google účet" -> G.grey to "ruční kontrola"
+                else -> G.grey to "nelze ověřit"
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Dot(color, word, 10.dp)
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = a.go, modifier = Modifier.weight(1f)) { Text(a.title, modifier = Modifier.fillMaxWidth()) }
+                Text(word, style = MaterialTheme.typography.bodySmall, color = color)
+            }
+        }
+    }
+}
+
+/** Oblast B: rychlé vstupy do modulu identity. */
+@Composable
+private fun IdentityAreas(s: UiState, nav: Nav) {
+    fun go(r: Route) { nav.goTab(Tab.IDENTITY); if (s.id.consent) nav.go(r) }
+    val open = s.id.findings.count { f -> f.relevance != cz.guardian.android.identity.Relevance.IRRELEVANT && f.status != cz.guardian.android.identity.FindingStatus.RESOLVED }
+    val pending = s.id.requests.count { q -> q.status == cz.guardian.android.identity.RequestStatus.SENT }
+    GCard {
+        listOf(
+            "Kontrola telefonního čísla" to Route.IdSearch(cz.guardian.android.identity.IdType.PHONE),
+            "Kontrola e-mailu" to Route.IdSearch(cz.guardian.android.identity.IdType.EMAIL),
+            "Vyhledávání osobních údajů" to Route.IdSearch(cz.guardian.android.identity.IdType.NAME),
+            "Kontrola služeb typu ClarityCheck" to Route.IdCatalog,
+            "Odstranění osobních údajů" + (if (pending > 0) " ($pending čeká)" else "") to Route.IdRequests,
+            "Historie digitální stopy" + (if (open > 0) " · nálezů: $open" else "") to Route.IdHistory,
+        ).forEach { (t, r) -> TextButton(onClick = { go(r) }, modifier = Modifier.fillMaxWidth()) { Text(t, modifier = Modifier.fillMaxWidth()) } }
     }
 }

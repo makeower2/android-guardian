@@ -62,6 +62,54 @@ fun cleanupReminder(ctx: Context) {
     }
 }
 
+/**
+ * Ochrana identity: připomene opakování ruční kontroly digitální stopy a kontrolu
+ * žádostí po lhůtě. Guardian internet sám neprohledává – jen připomíná.
+ */
+fun identityReminders(ctx: Context) {
+    val store = cz.guardian.android.identity.IdentityStore(ctx)
+    val items = store.items()
+    if (items.isEmpty()) return
+    val now = System.currentTimeMillis()
+    val day = 24L * 3600 * 1000
+    if (now - Prefs.idRemindedAt(ctx) < 7 * day) return
+    val overdue = store.requests().filter {
+        it.status == cz.guardian.android.identity.RequestStatus.SENT && it.followUpTs != null && now > it.followUpTs
+    }
+    val last = store.searches(1).firstOrNull()?.ts ?: 0L
+    when {
+        overdue.isNotEmpty() -> {
+            Prefs.setIdRemindedAt(ctx, now)
+            Notifier.info(ctx, "Žádost o odstranění údajů je po lhůtě",
+                "${overdue.first().service}: od odeslání uplynulo ${cz.guardian.android.identity.Templates.FOLLOW_UP_DAYS} dní. Zkontroluj, zda byly údaje odstraněny.",
+                Notifier.TARGET_REQUESTS)
+        }
+        now - last > Prefs.idReminderDays(ctx) * day -> {
+            Prefs.setIdRemindedAt(ctx, now)
+            Notifier.info(ctx, "Čas zkontrolovat digitální stopu",
+                "Od poslední kontroly tvých veřejných údajů uplynulo více než ${Prefs.idReminderDays(ctx)} dní.",
+                Notifier.TARGET_IDENTITY)
+        }
+    }
+}
+
+/** Automatická kontrola aktualizací – jen pokud ji uživatel zapnul, nejvýš jednou denně. */
+fun updateCheck(ctx: Context) {
+    if (!Prefs.updateAuto(ctx)) return
+    val now = System.currentTimeMillis()
+    if (now - Prefs.updateCheckedAt(ctx) < 20L * 3600 * 1000) return
+    Prefs.setUpdateCheckedAt(ctx, now)
+    val info = cz.guardian.android.update.Updater.fetch(ctx).getOrNull() ?: return
+    if (cz.guardian.android.update.Updater.isNewer(info)) {
+        Prefs.setUpdateLatest(ctx, info.versionName)
+        if (Prefs.updateNotifiedCode(ctx) < info.versionCode) {
+            Prefs.setUpdateNotifiedCode(ctx, info.versionCode)
+            Notifier.info(ctx, "Je dostupná nová verze Guardianu ${info.versionName}",
+                "Otevři Nastavení → Aktualizace a stáhni ji. Nainstaluje se přes současnou verzi.", Notifier.TARGET_UPDATE)
+        }
+    }
+}
+
 class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
         val report = Scanner.run(applicationContext, "Plánovaná kontrola (${Prefs.mode(applicationContext).label})")
@@ -70,6 +118,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val threshold = Prefs.mode(ctx).notifyFrom
         Notifier.notifyChanges(ctx, report.changes.filter { it.severity.ordinal >= threshold.ordinal })
         cleanupReminder(ctx)
+        identityReminders(ctx)
+        updateCheck(ctx)
         Result.success()
     } catch (t: Throwable) {
         GuardianDb.get(applicationContext).addEvent(
@@ -90,6 +140,9 @@ object Notifier {
     const val TARGET_FIREWALL = "firewall"
     const val TARGET_CLEANUP = "cleanup"
     const val TARGET_HISTORY = "history"
+    const val TARGET_IDENTITY = "identity"
+    const val TARGET_REQUESTS = "id_requests"
+    const val TARGET_UPDATE = "update"
 
     fun createChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -140,6 +193,22 @@ object Notifier {
             NotificationManagerCompat.from(ctx).notify(1001, n)
         } catch (_: SecurityException) {
         }
+    }
+
+    /** Běžné (netlumené, ale ne naléhavé) upozornění – připomínky a aktualizace. */
+    @SuppressLint("MissingPermission")
+    fun info(ctx: Context, title: String, text: String, target: String) {
+        if (!canNotify(ctx)) return
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_shield)
+            .setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openIntent(ctx, target))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(ctx, CHANNEL))
+            .build()
+        try { NotificationManagerCompat.from(ctx).notify((title + target).hashCode(), n) } catch (_: SecurityException) { }
     }
 
     @SuppressLint("MissingPermission")

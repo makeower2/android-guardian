@@ -1,6 +1,6 @@
 # Ochrana digitální identity – analýza a návrh začlenění (před implementací)
 
-Stav: **návrh, kód zatím nezměněn.** Záloha: větev `zaloha-0.2.1` na GitHubu (commit 132f979) a archiv `android-guardian-0.2.1-zdroj.zip`.
+Stav: **implementováno ve verzi 0.3.0** – výsledky viz [06_OCHRANA_IDENTITY.md](06_OCHRANA_IDENTITY.md). Uživatel rozhodl přidat oprávnění INTERNET, ale **jen pro kontrolu aktualizací**; modul identity internet nepoužívá. Záloha: větev `zaloha-0.2.1` na GitHubu (commit 132f979) a archiv `android-guardian-0.2.1-zdroj.zip`.
 
 Značky jistoty: [Jisté] = ověřeno nebo pevně dané, [Pravděpodobné] = silný úsudek, [Odhad] = doplněno bez ověření.
 

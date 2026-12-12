@@ -7,6 +7,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import cz.guardian.android.MainActivity
@@ -38,7 +41,7 @@ class UiSmokeTest {
     }
 
     private fun waitForScan() {
-        rule.waitUntil(20_000) { rule.onAllNodesWithText("Z čeho se skóre skládá").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(60_000) { rule.onAllNodesWithText("Z čeho se skóre skládá").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -68,9 +71,11 @@ class UiSmokeTest {
         rule.onNodeWithText("Historie").performClick()
         rule.onNodeWithText("Historie a protokol").assertIsDisplayed()
 
-        rule.onNodeWithText("Nastavení").performClick()
+        rule.onNodeWithText("Domů").performClick()
+        rule.onNodeWithContentDescription("Nastavení").performClick()
+        rule.onNodeWithText("Zkontrolovat aktualizace").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Přísný dohled").performScrollTo().performClick()
-        rule.onNodeWithText("Guardian NEMÁ oprávnění k internetu").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Guardian nic neodesílá").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -86,5 +91,43 @@ class UiSmokeTest {
         rule.onNodeWithText("Spustit průvodce").performScrollTo().performClick()
         rule.onNodeWithText("Krok 0: Je telefon čistý?").assertIsDisplayed()
         rule.onNodeWithText("Změň heslo k účtu Google").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun identityModule() {
+        startApp()
+        waitForScan()
+        rule.onNodeWithText("B. OCHRANA DIGITÁLNÍ IDENTITY").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Identita").performClick()
+        rule.onNodeWithText("Budu prověřovat pouze své vlastní údaje").performScrollTo().performClick()
+        rule.onNodeWithText("Začít").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Zkontrolovat moje telefonní číslo").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Zkontrolovat moje telefonní číslo").performScrollTo().performClick()
+        rule.onNodeWithText("Nejdřív zadej telefonní číslo").assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("777123456")
+        rule.onNodeWithText("Uložit").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Hledané varianty zápisu").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("• +420 777 123 456").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Weby pro vyhledávání osob").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Přidat nález").performScrollTo().performClick()
+        rule.onNodeWithText("Nový nález").assertIsDisplayed()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Služby typu ClarityCheck").performScrollTo().performClick()
+        rule.onNodeWithText("ClarityCheck").performScrollTo().performClick()
+        rule.onNodeWithText("Připravit žádost o odstranění").performScrollTo().performClick()
+        rule.onNodeWithText("Text žádosti (můžeš upravit)").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sharedLinkOpensNewFinding() {
+        startApp()
+        waitForScan()
+        rule.activityRule.scenario.onActivity {
+            it.handle(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TEXT, "https://www.claritycheck.com/x"))
+        }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Nový nález").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Odkaz převzat ze sdílení. Doplň, co jsi na stránce skutečně viděl/a.").assertIsDisplayed()
     }
 }

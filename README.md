@@ -1,8 +1,8 @@
 # Android Guardian
 
-Česká aplikace pro Android 8.0+. Pomáhá zjistit, zda k telefonu, poloze, účtům nebo zprávám uživatele nemá přístup jiná osoba. Funguje plně lokálně, bez internetu, bez reklam a bez analytiky. Je zdarma.
+Česká aplikace pro Android 8.0+. Pomáhá zjistit, zda k telefonu, poloze, účtům nebo zprávám uživatele nemá přístup jiná osoba, a od verze 0.3 také, kde se na internetu objevují jeho osobní údaje. Vše zpracovává lokálně, bez reklam a bez analytiky. Internet používá jen ke kontrole aktualizací. Je zdarma.
 
-**Stav: verze 0.2.1 – přidána aktivní ochrana (hlídání přihlášení, okamžitý dohled, blokovací firewall, úklid přístupů). 41 testů prochází v simulaci Androidu 8, 10 a 13. Verze 0.1.0 běží na jednom fyzickém telefonu; verze 0.2.0 na skutečném telefonu zatím netestována – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
+**Stav: verze 0.3.0 – přidán modul Ochrana digitální identity a kontrola aktualizací. 62 testů prochází v simulaci Androidu 8, 10 a 13. Verze 0.3.0 na skutečném telefonu zatím netestována – viz [docs/04_TESTY.md](docs/04_TESTY.md).**
 
 ## Stažení
 **[⬇ Stáhnout nejnovější verzi (APK)](https://github.com/makeower2/android-guardian/raw/main/download/AndroidGuardian.apk)**
@@ -29,12 +29,15 @@ Pravost APK si můžeš ověřit otiskem podpisového certifikátu (SHA-256):
   - *Firewall:* lokální VPN, která odřízne od internetu podezřelé aplikace a nástroje vzdáleného ovládání. Volitelně umí karanténu nových aplikací a režim uzamčení. Data nikam neposílá.
   - *Úklid přístupů:* průvodce, který odhlásí všechna ostatní zařízení ze všech účtů a pomůže změnit hesla. Řeší i dávná cizí přihlášení. Po 30 dnech připomene opakování.
 - Před odblokováním aplikace ve firewallu vede k vymazání jejích dat a odebrání oprávnění a odebrání oprávnění ověří (0.2.1).
+- **Ochranu digitální identity (0.3.0):** kontrola vlastního čísla, e-mailu a jména (dotazy pro Google, Seznam, Bing a DuckDuckGo se otevřou v prohlížeči), uložení nálezů přes Sdílet → Guardian, katalog služeb typu ClarityCheck, šablony žádostí o výmaz, opravu a vyřazení z vyhledávače podle GDPR, evidence žádostí s připomínkou, samostatné hodnocení identity. Podrobnosti: [docs/06_OCHRANA_IDENTITY.md](docs/06_OCHRANA_IDENTITY.md).
+- **Kontrolu aktualizací (0.3.0):** jediné použití internetu, a to jen na vyžádání nebo po zapnutí. Stáhne malý soubor s číslem verze z GitHubu, nic neodesílá.
 - Rozpoznává aplikace, které umí číst i odesílat SMS (možné přeposílání ověřovacích kódů).
 
 ## Dokumentace
 - [Technická analýza, matice kompatibility, knihovny, oprávnění, omezení](docs/01_TECHNICKA_ANALYZA.md)
 - [Sestavení na Lubuntu](docs/02_SESTAVENI_LUBUNTU.md)
 - [Uživatelská příručka](docs/03_UZIVATELSKA_PRIRUCKA.md)
+- [Ochrana digitální identity – změny, návod, zdroje, omezení, testy](docs/06_OCHRANA_IDENTITY.md)
 - [Testy](docs/04_TESTY.md)
 
 ## Rychlé sestavení

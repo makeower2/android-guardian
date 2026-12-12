@@ -1,0 +1,5 @@
+{
+  "versionCode": 4,
+  "versionName": "0.3.0",
+  "notes": "Nový modul Ochrana digitální identity (kontrola čísla, e-mailu a jména, katalog služeb typu ClarityCheck, žádosti o odstranění údajů). Kontrola aktualizací. Nastavení je nyní v ikoně ⚙ na Domů."
+}

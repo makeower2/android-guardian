@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -337,8 +339,9 @@ fun CleanupScreen(s: UiState, vm: GuardianViewModel, nav: Nav, opened: (Settings
                 Text("• ${f.title}", style = MaterialTheme.typography.bodyMedium)
                 f.packageName?.let { pkg -> TextButton(onClick = { nav.go(Route.App(pkg)) }) { Text("Prověřit aplikaci") } }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = override, onCheckedChange = { override = it })
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.toggleable(value = override, role = Role.Checkbox, onValueChange = { override = it })) {
+                Checkbox(checked = override, onCheckedChange = null)
                 Text("Nálezy znám / hesla budu měnit z jiného zařízení", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -408,8 +411,9 @@ private fun ResetBeforeUnblockDialog(pkg: String, label: String, opened: (Settin
                 if (residual.isEmpty()) Text("nic – oprávnění jsou odebrána ✓", color = G.green, style = MaterialTheme.typography.bodySmall)
                 else residual.forEach { Text("• $it", color = G.red, style = MaterialTheme.typography.bodySmall) }
 
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Checkbox(checked = dataCleared, onCheckedChange = { dataCleared = it })
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)
+                    .toggleable(value = dataCleared, role = Role.Checkbox, onValueChange = { dataCleared = it })) {
+                    Checkbox(checked = dataCleared, onCheckedChange = null)
                     Text("Data aplikace jsem vymazal(a)", style = MaterialTheme.typography.bodySmall)
                 }
                 Dim("Vymazání dat Guardian ověřit neumí – Android to běžné aplikaci nedovolí. Nejjistější je aplikaci odinstalovat a znovu stáhnout z obchodu.")

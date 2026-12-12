@@ -54,5 +54,33 @@ object Prefs {
         remove("cleanup_completed_at")
     }.apply()
 
+    // ---- Aktualizace (jediné použití internetu) ----
+    fun updateAuto(c: Context) = p(c).getBoolean("update_auto", false)
+    fun setUpdateAuto(c: Context, v: Boolean) = p(c).edit().putBoolean("update_auto", v).apply()
+    fun updateCheckedAt(c: Context) = p(c).getLong("update_checked", 0L)
+    fun setUpdateCheckedAt(c: Context, ts: Long) = p(c).edit().putLong("update_checked", ts).apply()
+    fun updateNotifiedCode(c: Context) = p(c).getInt("update_notified", 0)
+    fun setUpdateNotifiedCode(c: Context, v: Int) = p(c).edit().putInt("update_notified", v).apply()
+    fun updateLatest(c: Context): String? = p(c).getString("update_latest", null)
+    fun setUpdateLatest(c: Context, v: String?) = p(c).edit().putString("update_latest", v).apply()
+
+    // ---- Ochrana identity ----
+    fun idConsent(c: Context) = p(c).getBoolean("id_consent", false)
+    fun setIdConsent(c: Context, v: Boolean) = p(c).edit().putBoolean("id_consent", v).apply()
+    fun idEngineNoticeSeen(c: Context) = p(c).getBoolean("id_engine_notice", false)
+    fun setIdEngineNoticeSeen(c: Context) = p(c).edit().putBoolean("id_engine_notice", true).apply()
+    fun idEngine(c: Context): String = p(c).getString("id_engine", "GOOGLE") ?: "GOOGLE"
+    fun setIdEngine(c: Context, v: String) = p(c).edit().putString("id_engine", v).apply()
+    fun idReminderDays(c: Context) = p(c).getInt("id_reminder_days", 90)
+    fun setIdReminderDays(c: Context, v: Int) = p(c).edit().putInt("id_reminder_days", v).apply()
+    fun idRemindedAt(c: Context) = p(c).getLong("id_reminded", 0L)
+    fun setIdRemindedAt(c: Context, ts: Long) = p(c).edit().putLong("id_reminded", ts).apply()
+    fun idOwnerName(c: Context) = p(c).getString("id_owner_name", "") ?: ""
+    fun idOwnerContact(c: Context) = p(c).getString("id_owner_contact", "") ?: ""
+    fun setIdOwner(c: Context, name: String, contact: String) = p(c).edit().putString("id_owner_name", name).putString("id_owner_contact", contact).apply()
+    fun clearIdentity(c: Context) = p(c).edit().apply {
+        listOf("id_consent", "id_engine_notice", "id_engine", "id_reminder_days", "id_reminded", "id_owner_name", "id_owner_contact").forEach { remove(it) }
+    }.apply()
+
     fun clear(c: Context) = p(c).edit().clear().apply()
 }

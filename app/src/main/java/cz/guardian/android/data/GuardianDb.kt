@@ -24,7 +24,7 @@ data class AppSnap(val pkg: String, val label: String, val sensitive: Set<String
  * Záměrně čisté SQLite bez Room: méně závislostí, žádné generování kódu, rychlejší sestavení
  * na slabém počítači. Neukládá obsah zpráv, hesla ani identifikátory SIM.
  */
-class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guardian.db", null, 1) {
+class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guardian.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, type TEXT, source TEXT, result TEXT, severity TEXT, recommendation TEXT)")
@@ -32,10 +32,21 @@ class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guar
         db.execSQL("CREATE TABLE app_snapshot(pkg TEXT PRIMARY KEY, label TEXT, sensitive TEXT, privileged TEXT)")
         db.execSQL("CREATE TABLE known_findings(k TEXT PRIMARY KEY)")
         db.execSQL("CREATE TABLE manual_checks(id TEXT PRIMARY KEY, ts INTEGER, ok INTEGER)")
+        createIdentityTables(db)
+    }
+
+    /** Verze 2: modul Ochrana identity – pouze NOVÉ tabulky, stávající data se nemění. */
+    private fun createIdentityTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_items(id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, value TEXT)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_searches(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, type TEXT, engine TEXT, pack TEXT)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_findings(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, item_type TEXT, category TEXT, site TEXT, url TEXT, what TEXT, note TEXT, relevance TEXT, status TEXT, checked_ts INTEGER)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER, service TEXT, type TEXT, text TEXT, created INTEGER, sent_ts INTEGER, follow_up_ts INTEGER, status TEXT)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS id_verified(service_id TEXT PRIMARY KEY, ts INTEGER)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Verze 1 – zatím bez migrací. Budoucí migrace NESMÍ mazat historii bez zálohy.
+        // Migrace NESMÍ mazat historii. 1 → 2: jen přidání tabulek identity.
+        if (oldVersion < 2) createIdentityTables(db)
     }
 
     fun addEvent(e: EventRow) {
@@ -107,7 +118,7 @@ class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guar
     }
 
     /** Smaže VŠECHNA lokální data Guardianu. */
-    fun wipe() = tx { db -> listOf("events", "scans", "app_snapshot", "known_findings", "manual_checks").forEach { db.delete(it, null, null) } }
+    fun wipe() = tx { db -> (listOf("events", "scans", "app_snapshot", "known_findings", "manual_checks") + IDENTITY_TABLES).forEach { db.delete(it, null, null) } }
 
     private fun tx(block: (SQLiteDatabase) -> Unit) {
         val db = writableDatabase
@@ -119,12 +130,13 @@ class GuardianDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "guar
 
     companion object {
         private const val SEP = "\u001F"
+        val IDENTITY_TABLES = listOf("id_items", "id_searches", "id_findings", "id_requests", "id_verified")
         @Volatile private var instance: GuardianDb? = null
         fun get(ctx: Context): GuardianDb = instance ?: synchronized(this) {
             instance ?: GuardianDb(ctx.applicationContext).also { instance = it }
         }
 
-        /** Jen pro testy: uzavře a zapomene instanci mezi testy. */
-        fun resetForTests() = synchronized(this) { instance?.close(); instance = null }
+        /** Jen pro testy: zapomene instanci mezi testy (nezavírá ji – doběhlé úlohy předchozího testu by spadly). */
+        fun resetForTests() = synchronized(this) { instance = null }
     }
 }

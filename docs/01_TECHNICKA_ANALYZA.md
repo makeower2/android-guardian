@@ -110,7 +110,7 @@ WorkManager ScanWorker → Scanner → Notifier (jen nové změny nad prahem re�
 Principy:
 - **Pravdivost na úrovni typů.** `SystemState` používá `null` pro „nelze zjistit“. Každý `CheckResult` nese `status`, `source`, `timestamp` a `limits`. Skóre počítá jen `DONE`.
 - **Čisté jádro.** Rozhodovací logika (RiskEngine, ScoreCalc, Guides, modely) nemá závislost na Androidu, takže se testuje na JVM bez emulátoru.
-- **Žádný internet.** Manifest oprávnění `INTERNET` výslovně odstraňuje (`tools:node="remove"`). Odkazy na myaccount.google.com otevírá prohlížeč na pokyn uživatele.
+- **Internet jen pro aktualizace (od 0.3.0).** Verze 0.1–0.2 oprávnění `INTERNET` neměly. Od 0.3.0 se používá výhradně v `update/Updater.kt` pro dotaz na `version.json` (šifrovaně, bez odesílání dat). Žádný jiný kód síť nepoužívá. Odkazy na myaccount.google.com otevírá prohlížeč na pokyn uživatele.
 
 ## 4. Struktura projektu
 
@@ -189,21 +189,21 @@ Nepoužívá se žádné reklamní ani analytické SDK, Firebase ani Google Play
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Okamžitý dohled (jen po zapnutí, vždy s viditelným oznámením) | instalační |
 | `BIND_VPN_SERVICE` (služba) | Firewall – systém se před zapnutím zeptá na souhlas | systémový dialog |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` (služba) | Hlídání přihlášení – uživatel povoluje ručně v Nastavení | zvláštní přístup |
-| ~~`INTERNET`~~ | **Výslovně odstraněno** | – |
+| `INTERNET` (od 0.3.0) | Jen kontrola aktualizací: GET na raw.githubusercontent.com, na vyžádání nebo po zapnutí automatické kontroly | instalační |
 
 ## 11. Aktivní ochrana (verze 0.2.0)
 
 **Změna pravidla zadání.** Zadání říká, že Guardian „nesmí zaznamenávat obsah oznámení“. Hlídání přihlášení musí obsah oznámení *číst*, jinak upozornění nerozpozná. Uživatel tuto změnu odsouhlasil. Platí tyto zásady:
 - Služba čte jen oznámení balíčků Google (gms, Gmail), WhatsApp, Telegram, Signal, Messenger, Facebook, Instagram a výchozí SMS aplikace. Ostatní oznámení ignoruje hned na prvním řádku.
 - Text se zpracuje v paměti (`AlertMatcher`, čistá funkce) a zahodí se. Do databáze se uloží jen kategorie, např. „Bezpečnostní upozornění: Telegram“.
-- Aplikace nemá oprávnění INTERNET, takže text nemůže nikam odeslat.
+- Text se nikam neodesílá. Jediný síťový kód (`Updater`) stahuje jen číslo verze a žádná data nepřijímá od listeneru.
 - U komunikačních aplikací se reaguje jen na oznámení, jejichž titulek je název služby. Zprávy od lidí se tak nevyhodnocují.
 
 | Modul | Technika | Co nezvládne |
 |---|---|---|
 | Hlídání přihlášení | `NotificationListenerService` | Přihlášení, která vznikla před zapnutím. Služby, které upozornění posílají jen e-mailem na jiné zařízení. Změny formulací (vzory jsou v jednom souboru). Android 13+ u aplikace instalované mimo obchod vyžaduje „Povolit omezená nastavení“. |
 | Okamžitý dohled | služba v popředí, `ACTION_PACKAGE_ADDED/REPLACED`, `ContentObserver` na `Settings.Secure` / `Global` | Změny správců zařízení a oprávnění se zachytí až plánovanou kontrolou. Agresivní správa baterie (Xiaomi, Huawei) může službu ukončit. |
-| Firewall | `VpnService` jen s `addAllowedApplication` pro blokované aplikace, pakety se zahazují. Bez oprávnění INTERNET. | Současně běží jen jedna VPN. Neblokuje SMS ani přesměrování u operátora. Zablokovaná aplikace může data sbírat a odeslat je později. Spyware se službou usnadnění může VPN vypnout. To Guardian zaznamená (`onRevoke`) a ohlásí. |
+| Firewall | `VpnService` jen s `addAllowedApplication` pro blokované aplikace, pakety se zahazují. Guardian sám síť nepoužívá (kromě kontroly aktualizací přes fyzickou síť). | Současně běží jen jedna VPN. Neblokuje SMS ani přesměrování u operátora. Zablokovaná aplikace může data sbírat a odeslat je později. Spyware se službou usnadnění může VPN vypnout. To Guardian zaznamená (`onRevoke`) a ohlásí. |
 | Vyčištění před odblokováním | `AppAccess.residual()` čte povolená oprávnění (`requestedPermissionsFlags`), služby usnadnění, přístup k oznámením a správce zařízení | Odebrat oprávnění nebo vymazat data jiné aplikace smí jen systém (`REVOKE_RUNTIME_PERMISSIONS`, `CLEAR_APP_USER_DATA` jsou podpisová oprávnění). Vymazání dat nelze ověřit. |
 | Úklid přístupů | průvodce s odkazy (`Cleanup.kt`), stav v nastavení | Nic neprovádí sám. Kroky dělá uživatel v nastavení služeb. |
 | Přeposílání SMS | pravidlo v `RiskEngine`: čtení/příjem SMS + odesílání SMS + (mimo obchod, skrytá nebo se silným přístupem) = Podezřelá | Odeslání SMS jinou aplikací nelze zablokovat. |

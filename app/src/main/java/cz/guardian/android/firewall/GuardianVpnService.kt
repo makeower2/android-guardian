@@ -49,10 +49,11 @@ class GuardianVpnService : VpnService() {
             .addAddress("10.111.222.1", 32)
             .addRoute("0.0.0.0", 0)
         runCatching { b.addAddress("fd00:6a:7264::1", 128).addRoute("::", 0) }
-        // Vlastní aplikace je vždy v seznamu, aby nebyl prázdný – prázdný seznam by
-        // znamenal „VPN pro všechny aplikace“ a odřízl by celý telefon.
-        b.addAllowedApplication(packageName)
-        blocked.forEach { pkg -> runCatching { b.addAllowedApplication(pkg) } }
+        // Prázdný seznam by znamenal „VPN pro všechny aplikace“ a odřízl by celý telefon.
+        // Guardian se proto přidá jen tehdy, když není co blokovat (jeho kontrola
+        // aktualizací pak jde přes fyzickou síť – viz Updater).
+        val added = blocked.count { pkg -> pkg != packageName && runCatching { b.addAllowedApplication(pkg) }.isSuccess }
+        if (added == 0) b.addAllowedApplication(packageName)
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
 
         val newTun = try { b.establish() } catch (_: Exception) { null }

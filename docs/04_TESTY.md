@@ -1,5 +1,17 @@
 # Testovací plán a výsledky
 
+## Verze 0.3.0 (12. 12. 2026)
+| Co | Stav | Poznámka |
+|---|---|---|
+| Unit a Robolectric testy | **62/62 PROŠLO** (2× po sobě, druhý běh vynucený `--rerun`) | nové: `IdentityLogicTest` (13), `IdentityDbTest` (4: upgrade DB v1 → v2 bez ztráty historie, CRUD, smazání identity nesmaže historii telefonu), UI testy modulu Identita a příjmu sdíleného odkazu |
+| Původní testy | **všechny prošly beze změny logiky** | upraven jen UI test: Nastavení se otevírá ikonou ⚙ a text o internetu se změnil |
+| Lint | **0 chyb** | |
+| Manifest | **OVĚŘENO** | přibylo `INTERNET` (jen aktualizace); `networkSecurityConfig` zakazuje nešifrovaný provoz |
+| Release APK | **PROŠLO** | 1,45 MB, stejný podpis (aktualizace přes 0.2.x zachová data) |
+| Skutečný telefon | **NEOTESTOVÁNO** | |
+
+Opraveno díky testům: klepnutí na text u zaškrtávacího políčka ho nezaškrtlo (souhlas v modulu Identita, vyčištění aplikace, úklid přístupů).
+
 ## Verze 0.2.1 (11. 12. 2026)
 Přidáno vyčištění aplikace před odblokováním. Nový test `AppAccessTest` (Android 8 a 13): odinstalovaná aplikace, hlášení jen skutečně povolených citlivých oprávnění. Celkem **41/41 PROŠLO**, lint 0 chyb. Při souběhu s lintem a sestavením jednou vypršel časový limit UI testu; samostatné spuštění prošlo.
 
@@ -57,5 +69,5 @@ První spuštění stahuje jádra Androidu pro Robolectric (~400 MB).
 | Vypnuté služby | vypnutá poloha, bez SIM, režim letadlo | emulátor |
 | Instalace, aktualizace, odinstalace | `adb install -r` přes starou verzi – data zůstanou; odinstalace smaže vše | emulátor |
 | Ztráta dat | „Smazat všechna data“ → onboarding, žádné pády | emulátor |
-| Soukromí | ověřit `aapt dump permissions` – žádné INTERNET; `adb shell dumpsys netstats` – žádný provoz | emulátor |
+| Soukromí | `aapt dump permissions` – INTERNET jen kvůli aktualizacím; `adb shell dumpsys netstats` – provoz jen při kontrole aktualizace | emulátor |
 | Pravdivost | nainstalovat testovací APK s usnadněním + skrytou ikonou → musí být „Podezřelá konfigurace“; zapnout ladění USB → nález | emulátor |

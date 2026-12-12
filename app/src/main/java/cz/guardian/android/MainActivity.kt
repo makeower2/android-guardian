@@ -17,12 +17,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        vm.openTarget(intent?.getStringExtra(Notifier.EXTRA_TARGET))
+        handle(intent)
         setContent { GuardianTheme { GuardianRoot(vm) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        vm.openTarget(intent.getStringExtra(Notifier.EXTRA_TARGET))
+        handle(intent)
+    }
+
+    internal fun handle(i: Intent?) {
+        if (i == null) return
+        vm.openTarget(i.getStringExtra(Notifier.EXTRA_TARGET))
+        // Odkaz sdílený z prohlížeče – jen text, nic se nestahuje.
+        if (i.action == Intent.ACTION_SEND && i.type == "text/plain") vm.onSharedText(i.getStringExtra(Intent.EXTRA_TEXT))
     }
 }

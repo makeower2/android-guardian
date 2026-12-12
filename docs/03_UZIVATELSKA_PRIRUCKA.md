@@ -51,5 +51,15 @@ Vše je dobrovolné a lze to kdykoli vypnout.
 
 **Pozor:** Pokud máš podezření, že telefon je napadený, měň hesla z jiného, důvěryhodného zařízení.
 
+## Ochrana digitální identity (záložka „Identita“)
+Podrobný návod: [06_OCHRANA_IDENTITY.md](06_OCHRANA_IDENTITY.md). Stručně:
+1. Potvrď, že prověřuješ jen své údaje, a v „Moje údaje“ zadej číslo, e-mail a jméno.
+2. „Zkontrolovat moje telefonní číslo“ (nebo e-mail či jméno) → klepni na „Hledat v …“. Otevře se prohlížeč.
+3. Když najdeš své údaje, dej v prohlížeči **Sdílet → Android Guardian** a doplň, co jsi viděl(a).
+4. U nálezu zvol „Požádat o odstranění“. Guardian připraví text žádosti, ty ji odešleš a označíš jako odeslanou. Za 30 dní připomene kontrolu.
+
+## Nastavení a aktualizace
+Nastavení je od verze 0.3.0 v ikoně ⚙ vpravo nahoře na Domů. V části **Aktualizace** zkontroluješ novou verzi a stáhneš ji v prohlížeči.
+
 ## Soukromí
-Žádný internet, žádné reklamy, žádná analytika. Hlídání přihlášení čte jen oznámení vyjmenovaných služeb a text neukládá. Data jsou jen v telefonu a nezálohují se do cloudu. **Nastavení → Smazat všechna data** je odstraní.
+Žádné reklamy, žádná analytika. Internet jen pro kontrolu aktualizací (na vyžádání). Hlídání přihlášení čte jen oznámení vyjmenovaných služeb a text neukládá. Data jsou jen v telefonu a nezálohují se do cloudu. **Nastavení → Smazat všechna data** je odstraní.
